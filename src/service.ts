@@ -50,14 +50,14 @@ export async function loadDemo(): Promise<CommitResult> {
   return commit(items, true);
 }
 
-export type ExResult = { newTasks: number; newEvents: number; removed: number };
+export type ExResult = { newTasks: number; newEvents: number; removed: number; autoDone: number };
 export async function reextract(groups?: string[]): Promise<ExResult> {
   const settings = await db.getSettings();
   const stats = await db.groupStats();
   const targets = groups ? stats.filter(g => groups.includes(g.group)) : stats;
   const oldT = new Map((await db.all<Task>('tasks')).map(t => [t.id, t]));
   const oldE = new Map((await db.all<Ev>('events')).map(e => [e.id, e]));
-  const now = Date.now(); let newTasks = 0, newEvents = 0, removed = 0;
+  const now = Date.now(); let newTasks = 0, newEvents = 0, removed = 0, autoDone = 0;
   const putT: Task[] = [], putE: Ev[] = [], delT: string[] = [], delE: string[] = [];
   for (const g of targets) {
     await new Promise(r => setTimeout(r));
@@ -68,7 +68,11 @@ export async function reextract(groups?: string[]): Promise<ExResult> {
     for (const t of r.tasks) {
       const o = oldT.get(t.id);
       if (!o) { putT.push(t); newTasks++; }
-      else if (o.source === 'rule' && o.state === 'candidate' && !o.edited) putT.push({ ...t, createdAt: o.createdAt });   // まだ確認していない候補は最新の判定に更新
+      else if (o.source === 'rule' && o.state === 'candidate' && !o.edited) putT.push({ ...t, createdAt: o.createdAt });
+      else if (o.state === 'active' && !o.edited && o.status !== 'done' && (t.status === 'done' || (t.status === 'waiting_me' && o.status !== 'waiting_me'))) {
+        // 承認済みのタスクに、あとから「完了しました」等の連絡が来た → 自動で状態を更新(推測の印つき)
+        putT.push({ ...o, status: t.status, inferred: [...new Set([...(o.inferred || []), 'status' as const])], reasons: [...(o.reasons || []), ...t.reasons.filter(x => !(o.reasons || []).includes(x))], evidence: t.evidence.length ? t.evidence : o.evidence }); autoDone++;
+      }   // まだ確認していない候補は最新の判定に更新
     }
     for (const e of r.events) { if (!oldE.has(e.id)) { putE.push(e); newEvents++; } }
     for (const o of oldT.values()) if (o.group === g.group && o.source === 'rule' && o.state === 'candidate' && !o.edited && !seenT.has(o.id)) { delT.push(o.id); removed++; }
@@ -76,5 +80,5 @@ export async function reextract(groups?: string[]): Promise<ExResult> {
   }
   await db.putMany('tasks', putT); await db.putMany('events', putE);
   await db.delMany('tasks', delT); await db.delMany('events', delE);
-  return { newTasks, newEvents, removed };
+  return { newTasks, newEvents, removed, autoDone };
 }

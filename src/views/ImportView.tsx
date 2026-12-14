@@ -20,6 +20,14 @@ export default function ImportView() {
       setPv(p => [...p, ...out]);
     } catch (e) { setMsg('読み込みに失敗しました: ' + (e as Error).message); } finally { busy(null); if (inp.current) inp.current.value = ''; }
   };
+  const [paste, setPaste] = useState(''); const [pgroup, setPgroup] = useState('');
+  const fromText = async (text: string) => {
+    if (!text.trim()) { setMsg('貼り付ける文章が空です'); return; }
+    busy('解析しています…');
+    try { const keys = await db.msgKeys(); const p = await makePreview((pgroup.trim() || '貼り付け') + '.txt', text, keys); if (pgroup.trim()) { const n = await recount(p, pgroup.trim(), keys); setPv(a => [...a, n]); } else setPv(a => [...a, p]); setPaste(''); }
+    catch (e) { setMsg('読み込みに失敗しました: ' + (e as Error).message); } finally { busy(null); }
+  };
+  const clip = async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) { setMsg('コピーした内容がありません。先にLINEの「トーク履歴を送信 → コピー」をしてください'); return; } await fromText(t); } catch { setMsg('貼り付けの許可が出なかったので、下の枠に長押しで貼り付けてください'); } };
   const rename = async (i: number, group: string) => { const keys = await db.msgKeys(); const n = await recount(pv[i], group, keys); setPv(p => p.map((x, k) => k === i ? n : x)); };
   const run = async () => {
     const items = pv.filter(p => p.pf.msgs.length); if (!items.length) { setMsg('読み込めるメッセージがありません'); return; }
@@ -27,7 +35,7 @@ export default function ImportView() {
     try {
       const r = await commit(items); busy('タスク候補を探しています…');
       const ex = await reextract(r.groups); await refresh(); setPv([]);
-      setMsg(`読み込み完了: 新しいメッセージ ${r.added.toLocaleString()}件 / 重複(スキップ) ${r.dup.toLocaleString()}件 / 新しい候補 タスク${ex.newTasks}件・予定${ex.newEvents}件`);
+      setMsg(`読み込み完了: 新しいメッセージ ${r.added.toLocaleString()}件 / 重複(スキップ) ${r.dup.toLocaleString()}件 / 新しい候補 タスク${ex.newTasks}件・予定${ex.newEvents}件` + (ex.autoDone ? ` / 完了の連絡を見つけて自動で更新 ${ex.autoDone}件` : ''));
       toast('読み込みました');
     } catch (e) { setMsg('エラー: ' + (e as Error).message); } finally { busy(null); }
   };
@@ -46,6 +54,16 @@ export default function ImportView() {
         <input ref={inp} type="file" accept=".txt,text/plain,.csv" multiple onChange={e => e.target.files && addFiles(e.target.files)} data-testid="file-input" id="fi" className="vh" />
         <label htmlFor="fi" className="btn gold" role="button" data-testid="pick">ファイルを選ぶ</label>
         <p className="small dim">LINEのトークを開く →右上のメニュー →「その他」→「トーク履歴を送信」→ ファイルに保存。同じトークを後から読み込み直しても、重複は入りません。</p>
+      </div>
+      <div className="pasteBox">
+        <b>コピーして貼るだけで読み込む(ファイル保存なし)</b>
+        <p className="small dim">LINEのトーク →メニュー →「トーク履歴を送信」→ 共有画面の「コピー」→ ここで下のボタン。</p>
+        <button className="btn gold" onClick={clip} data-testid="paste-clip">コピーしたものを読み込む</button>
+        <details><summary className="small dim">うまくいかない時は枠に貼り付け</summary>
+          <input placeholder="グループ名(空なら自動)" value={pgroup} onChange={e => setPgroup(e.target.value)} data-testid="paste-group" />
+          <textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} placeholder="ここに貼り付け" data-testid="paste-area" />
+          <button className="btn sm" onClick={() => fromText(paste)} data-testid="paste-go">この文章を読み込む</button>
+        </details>
       </div>
       {pv.length > 0 && (
         <div data-testid="previews">

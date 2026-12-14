@@ -41,6 +41,14 @@ export default function Dashboard() {
         <div className="btns"><button className="btn gold" onClick={() => go('import')}>LINEを読み込む</button></div>
       </Section>
     )}
+    {(tasks.length > 0 || hasReal) && (
+      <div className="brief" data-testid="brief">
+        <div className="brief-h"><b>今日のブリーフィング</b><span className="dim small">{new Date(now).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })}</span></div>
+        <div className="brief-s">{overdue.length > 0 && <span className="red-t">期限切れ {overdue.length}件</span>}<span>今日 {today.length}件</span><span>要返信 {reply.length}件</span><span>確認待ち(自分) {waitMe.length}件</span>{cands > 0 && <span className="goldt">未確認の候補 {cands}件</span>}</div>
+        {sortTasks([...overdue, ...today.filter(t => !isOverdue(t, now))], now).slice(0, 3).map((t, i) => <div key={t.id} className="brief-i" onClick={() => openTask(t.id)} role="button" tabIndex={0}><b>{i + 1}</b><span className="grow">{t.title}</span></div>)}
+        {!overdue.length && !today.length && <div className="dim small">今日やるべき仕事はありません</div>}
+      </div>
+    )}
     {cands > 0 && (
       <button className="cta" onClick={() => go('tasks', { filter: 'cand' })} data-testid="cand-banner"><b>確認待ちの候補 {cands}件</b><span>AIが見つけた仕事・予定です。承認すると正式に入ります →</span></button>
     )}

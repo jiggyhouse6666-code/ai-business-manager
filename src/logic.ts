@@ -21,6 +21,9 @@ export function maybeIncomplete(t: Task, now: number) {
   return age > (t.status === 'waiting_other' ? 3 : 2) * DAY;
 }
 export const PRI_ORDER: Record<Pri, number> = { S: 0, A: 1, B: 2, C: 3 };
+// 並び順: 期限が「今」に近いものから(過ぎたものも近ければ上)。期限なしは最後(新しい順)。同じ日は優先度順。
 export function sortTasks(ts: Task[], now: number) {
-  return [...ts].sort((a, b) => PRI_ORDER[effectivePri(a, now)] - PRI_ORDER[effectivePri(b, now)] || (a.due || 9e15) - (b.due || 9e15) || (b.srcTs || 0) - (a.srcTs || 0));
+  const dist = (t: Task) => (t.due ? Math.abs(t.due - now) : 9e15);
+  const day = (t: Task) => (t.due ? Math.floor(dist(t) / DAY) : 9e9);
+  return [...ts].sort((a, b) => day(a) - day(b) || PRI_ORDER[effectivePri(a, now)] - PRI_ORDER[effectivePri(b, now)] || dist(a) - dist(b) || (b.srcTs || 0) - (a.srcTs || 0));
 }

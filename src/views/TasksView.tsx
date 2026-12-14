@@ -23,7 +23,7 @@ export default function TasksView() {
     if (group) r = r.filter(t => t.group === group);
     if (pri) r = r.filter(t => effectivePri(t, now) === pri);
     if (words.length) r = r.filter(t => words.every(w => (t.title + (t.requester || '') + (t.owner || '') + (t.note || '') + t.group).includes(w)));
-    return filter === 'cand' ? [...r].sort((a, b) => b.confidence - a.confidence) : filter === 'decision' ? [...r].sort((a, b) => (b.srcTs || 0) - (a.srcTs || 0)) : sortTasks(r, now);
+    return filter === 'cand' ? sortTasks(r, now) : filter === 'decision' ? [...r].sort((a, b) => (b.srcTs || 0) - (a.srcTs || 0)) : sortTasks(r, now);
   }, [tasks, filter, q, group, pri, now]);
   const count = (f: string) => tasks.filter(t => countMatch(t, f)).length;
   function countMatch(t: Task, f: string) {

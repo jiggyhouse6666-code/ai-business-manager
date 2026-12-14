@@ -161,7 +161,11 @@ def run(viewport, tag):
         pg.fill('[data-testid=claude-paste]', reply); pg.click('[data-testid=claude-import]'); pg.wait_for_timeout(500)
         cm = pg.inner_text('[data-testid=claude-msg]'); ck('Claude取り込み: タスク候補2件・予定候補1件', 'タスク候補2件' in cm and '予定候補1件' in cm and '根拠が見つからない1件' in cm, cm)
         T('tasks'); pg.click('[data-testid=filters] >> text=候補'); pg.fill('[data-testid=task-search]', '月次報告を提出')
-        pg.locator('[data-testid=task-list] .task-main').first.click(); pg.wait_for_selector('.modal'); mt = pg.inner_text('.modal')
+        mt = ''
+        for ix in range(pg.locator('[data-testid=task-list] .task-main').count()):
+            pg.locator('[data-testid=task-list] .task-main').nth(ix).click(); pg.wait_for_selector('.modal'); pg.wait_for_timeout(400); mt = pg.inner_text('.modal')
+            if 'Claudeの分析' in mt: break
+            pg.click('.modal .x')
         ck('Claude取り込み: 根拠のLINEと「Claudeの分析」理由が出る', '月次報告' in mt and 'Claudeの分析' in mt and '元のLINEメッセージ' in mt); pg.click('.modal .x'); pg.fill('[data-testid=task-search]', '')
 
         # --- バックアップ / 復元 / 削除

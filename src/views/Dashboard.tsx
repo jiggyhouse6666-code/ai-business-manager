@@ -1,5 +1,5 @@
 import { useStore } from '../store';
-import { effectivePri, isOpen, isOverdue, sortTasks } from '../logic';
+import { effectivePri, isLongOverdue, isOpen, isOverdue, sortTasks } from '../logic';
 import { Section, Empty, TaskRow } from '../ui';
 import { weekStart, DAY, sod, fmtD, fmtDT } from '../util';
 import { sameName } from '../extract';
@@ -7,7 +7,7 @@ import * as db from '../db';
 
 export default function Dashboard() {
   const { tasks, events, settings, now, hasDemo, groups, go, openTask, openEvent, refresh, toast } = useStore();
-  const open = tasks.filter(t => t.state === 'active' && isOpen(t));
+  const open = tasks.filter(t => t.state === 'active' && isOpen(t) && !isLongOverdue(t, now));
   const today = sortTasks(open.filter(t => { const p = effectivePri(t, now); return p === 'S' || p === 'A'; }), now);
   const overdue = open.filter(t => isOverdue(t, now));
   const waitOther = open.filter(t => t.status === 'waiting_other'), waitMe = open.filter(t => t.status === 'waiting_me'), reply = open.filter(t => t.kind === 'reply');

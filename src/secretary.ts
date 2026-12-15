@@ -1,6 +1,6 @@
 import type { Task, Ev, Settings } from './types';
 import { KIND_LABEL, STATUS_LABEL } from './types';
-import { effectivePri, isOpen, isOverdue, maybeIncomplete, sortTasks } from './logic';
+import { effectivePri, isLongOverdue, isOpen, isOverdue, maybeIncomplete, sortTasks } from './logic';
 import { fmtD, fmtDT, eod, sod, DAY, clip } from './util';
 import { aliasesOf, sameName } from './extract';
 import * as db from './db';
@@ -22,7 +22,7 @@ const active = (c: Ctx) => c.tasks.filter(t => t.state === 'active');
 
 export async function ask(q0: string, c: Ctx): Promise<Answer> {
   const q = q0.normalize('NFKC').trim(); const now = c.now;
-  const open = active(c).filter(isOpen);
+  const open = active(c).filter(isOpen).filter(t => !isLongOverdue(t, now));
   const noData = !c.tasks.length ? '（まだタスクがありません。「読込」でLINEを読み込み、「タスク」で候補を承認すると、ここに出ます）' : undefined;
   const cands = c.tasks.filter(t => t.state === 'candidate' && t.kind !== 'decision').length;
   const candNote = cands ? `※ 未確認の候補が${cands}件あります。承認していないものは、この答えに入っていません。` : undefined;

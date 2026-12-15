@@ -2,6 +2,8 @@ import type { Task, Pri } from './types';
 import { DAY, eod, weekStart } from './util';
 
 export const isOpen = (t: Task) => t.state === 'active' && t.kind !== 'decision' && t.status !== 'done' && t.status !== 'hold';
+/** 期限を3週間以上過ぎたものは、秘書・ホームの「今やること」には出さない(タスク一覧には残る) */
+export const isLongOverdue = (t: Task, now: number) => !!t.due && now - t.due > 21 * 86400000;
 export const isOverdue = (t: Task, now: number) => isOpen(t) && !!t.due && t.due < now;
 
 export function effectivePri(t: Task, now: number): Pri {

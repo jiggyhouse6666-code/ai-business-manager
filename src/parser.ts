@@ -62,15 +62,19 @@ export function parseLine(raw: string, fileName: string): ParsedFile {
     }
   };
 
+  let prevBlank = true, lastDate = 0;
   for (const line of lines) {
+    const wasBlank = prevBlank; prevBlank = line.trim() === '';
     if (st.inQuote && st.cur) {
       st.cur.text += '\n' + line;
       if (line.endsWith('"')) st.inQuote = false;
       continue;
     }
     const dm = DATE_RE.exec(line.trim());
-    if (dm) { date = { y: +dm[1], mo: +dm[2], d: +dm[3] }; st.cur = null; continue; }
-    const im = INLINE.exec(line);
+    // 日付の見出しは「空行のあと」かつ「それまでより後の日付」だけ。メッセージ本文(ノート等)の中の日付行で途切れないように
+    if (dm) { const dt = new Date(+dm[1], +dm[2] - 1, +dm[3]).getTime();
+      if (!st.cur || (wasBlank && dt >= lastDate) || (wasBlank && !tabMode)) { date = { y: +dm[1], mo: +dm[2], d: +dm[3] }; lastDate = dt; st.cur = null; continue; } }
+    const im = tabMode ? null : INLINE.exec(line);
     if (im) { startMsg(toTs(+im[1], +im[2], +im[3], +im[5], +im[6], im[4]), im[7]); continue; }
     const mm = rx.exec(line);
     if (mm && date) { startMsg(toTs(date.y, date.mo, date.d, +mm[2], +mm[3], mm[1] || mm[4]), mm[5]); continue; }

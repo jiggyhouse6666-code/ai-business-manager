@@ -35,6 +35,14 @@ export async function commit(items: Preview[], demo = false): Promise<CommitResu
     const importId = uid('i');
     const ms = buildMessages(p.pf, p.group, importId, demo);
     const fresh: Msg[] = []; for (const m of ms) if (!keys.has(m.id)) { fresh.push(m); keys.add(m.id); }
+    // 以前の読み込みで途中までしか読めていなかったメッセージ(同じ時刻・送信者で本文が短い)は、新しい完全版に置き換える
+    if (fresh.length) {
+      const old = (await db.all<Msg>('messages')).filter(o => o.group === p.group); const by = new Map<string, Msg[]>();
+      for (const o of old) { const k = o.ts + '|' + o.sender; (by.get(k) || by.set(k, []).get(k)!).push(o); }
+      const gone: string[] = [];
+      for (const m of fresh) for (const o of by.get(m.ts + '|' + m.sender) || []) if (o.text.length < m.text.length && m.text.startsWith(o.text.trim()) && o.text.trim().length > 0) gone.push(o.id);
+      if (gone.length) await db.delMany('messages', gone);
+    }
     await db.putMany('messages', fresh);
     const real = ms.filter(m => !m.sys);
     const rec: ImportRec = { id: importId, fileName: p.pf.fileName, group: p.group, at: Date.now(), added: fresh.length, dup: ms.length - fresh.length, total: ms.length, from: real.length ? Math.min(...real.map(m => m.ts)) : 0, to: real.length ? Math.max(...real.map(m => m.ts)) : 0, ...(demo ? { demo: true } : {}) };

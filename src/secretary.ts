@@ -79,7 +79,7 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
     if (es.length) secs.push({ head: '今日の予定', items: es.map(e => ({ text: e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
     const s = ts.filter(t => effectivePri(t, now) === 'S'), a = ts.filter(t => effectivePri(t, now) === 'A');
     if (s.length) secs.push({ head: `今すぐ(${s.length}件)`, items: s.map(t => item(t, now)) });
-    if (a.length) secs.push({ head: `今日中(${a.length}件)`, items: a.map(t => item(t, now)) });
+    if (a.length) secs.push({ head: `今日・明日が期限(${a.length}件)`, items: a.map(t => item(t, now)) });
     return { title: '今日やるべき仕事', sections: secs, note: ts.length || es.length ? candNote : '今日やるべき仕事は見つかりませんでした。' + (noData ? ' ' + noData : candNote ? ' ' + candNote : '') };
   }
   if (/未完了|残って|やり残|終わってない|まだ|全部|一覧/.test(q)) {

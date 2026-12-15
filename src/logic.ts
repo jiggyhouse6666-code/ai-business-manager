@@ -10,7 +10,7 @@ export function effectivePri(t: Task, now: number): Pri {
   if (t.pri) return t.pri;
   if (t.urgent || isOverdue(t, now)) return 'S';
   if (t.due) {
-    if (t.due <= eod(now)) return 'A';
+    if (t.due <= eod(now) + DAY) return 'A'; // 今日と明日は重要度A
     if (t.due <= weekStart(now) + 7 * DAY - 1) return 'B';
     return 'C';
   }

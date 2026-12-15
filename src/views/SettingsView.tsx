@@ -82,7 +82,7 @@ export default function SettingsView() {
       <label>受け口のURL<input value={liveUrl} onChange={e => setLiveUrl(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" autoCapitalize="off" autoCorrect="off" data-testid="live-url" /></label>
       <label>合言葉(キー)<input value={liveKey} onChange={e => setLiveKey(e.target.value)} autoCapitalize="off" autoCorrect="off" data-testid="live-key" /></label>
       <div className="btns"><button className="btn gold" data-testid="live-save" onClick={async () => { await db.saveSettings({ ...settings, liveUrl: liveUrl.trim(), liveKey: liveKey.trim(), liveLast: settings.liveUrl === liveUrl.trim() ? settings.liveLast : 0 }); await refresh(); toast('保存しました'); }}>保存</button>
-        <button className="btn" data-testid="live-test" onClick={async () => { busy('受け口を確認しています…'); const r = await syncLive(); busy(null); await refresh(); toast(r.error ? r.error : `つながりました(新着 ${r.added}件)`); }}>今すぐ取り込む</button></div>
+        <button className="btn" data-testid="live-test" onClick={async () => { busy('受け口を確認しています…'); const r = await syncLive(true); busy(null); await refresh(); toast(r.error ? r.error : `受け口 ${r.got ?? 0}件中、新着 ${r.added}件`); }}>今すぐ取り込む</button></div>
     </Section>
     <Section title="Claude連携(高度な分析・無料)">
       <div className="small dim">APIは使いません。①分析用データをコピー → ②Claudeのアプリに貼り付け → ③返ってきたJSONをここへ貼り付け、の流れです。結果は「候補」に入るので、あなたが確認してから承認します。</div>

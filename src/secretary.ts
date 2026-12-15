@@ -39,7 +39,7 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
   if (/明日|準備/.test(q)) {
     const tm = sod(now) + DAY, tmEnd = eod(tm);
     const ts = open.filter(t => t.due && t.due <= tmEnd).sort((a, b) => a.due! - b.due!);
-    const es = c.events.filter(e => e.state === 'active' && e.start >= tm && e.start <= tmEnd);
+    const es = c.events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= tm && e.start <= tmEnd);
     const secs: ASection[] = [];
     if (es.length) secs.push({ head: '明日の予定', items: es.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
     secs.push({ head: '明日まで(期限切れも含む)の仕事', items: ts.map(t => item(t, now)) });
@@ -66,6 +66,26 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
     const ts = open.filter(t => t.kind === 'mine' && t.requester && who.test(t.requester));
     if (who.label === '社長' && !c.settings.bossNames.length) return { title: '社長からの依頼', sections: [], note: '「設定」で社長(上長)の名前を登録すると、答えられます。' };
     return { title: `${who.label}から頼まれたこと`, sections: [{ head: `未完了(${ts.length}件)`, items: sortTasks(ts, now).map(t => item(t, now)) }], note: ts.length ? candNote : `${who.label}から頼まれた未完了の仕事はありません。` + (candNote ? ' ' + candNote : '') };
+  }
+  // 日付つき・予定としての質問（「12/16の会議」「明日の予定」など）は、予定(会議)から探す
+  const dm = q.match(/(\d{1,2})\s*[\/月]\s*(\d{1,2})/);
+  if (/会議|ミーティング|打ち合わせ|打合せ|予定|スケジュール|いつ/.test(q) && !/決定|決まっ|議事/.test(q) && (dm || /今日|本日|明日|あした|今週|予定|いつ/.test(q) || /会議|ミーティング/.test(q))) {
+    const evs = c.events.filter(e => e.state === 'active' || e.state === 'candidate');
+    let from = sod(now), to = sod(now) + 14 * DAY, label = 'これから2週間';
+    if (dm) { const y = new Date(now).getFullYear(); const d0 = new Date(y, Number(dm[1]) - 1, Number(dm[2])).getTime(); from = sod(d0); to = eod(d0); label = `${dm[1]}/${dm[2]}`; }
+    else if (/今日|本日/.test(q)) { from = sod(now); to = eod(now); label = '今日'; }
+    else if (/明日|あした/.test(q)) { from = sod(now) + DAY; to = eod(from); label = '明日'; }
+    const hit = evs.filter(e => e.start >= from && e.start <= to).sort((a, b) => a.start - b.start);
+    if (hit.length || dm || /今日|本日|明日|あした|予定|スケジュール|いつ/.test(q)) {
+      const items: AItem[] = hit.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start), evidence: e.evidence }));
+      const secs: ASection[] = [{ head: `${label}の予定・会議(${items.length}件)`, items }];
+      let note: string | undefined = items.length ? '元のLINEが根拠です。タップして確認してください。' : `${label}の予定・会議は、読み込んだLINEの中に見つかりませんでした。`;
+      if (!items.length) {
+        const kw = await db.searchMsgs(dm ? `${dm[1]}/${dm[2]}` : '会議', 8);
+        if (kw.length) { secs.push({ head: `LINEで、それらしい書き込み(${kw.length}件)`, items: kw.map(m => ({ text: clip(m.text, 120), sub: `${fmtDT(m.ts)} ${m.sender} ／ ${m.group}`, evidence: [m.id] })) }); note = `予定として登録されたものは見つかりませんでした。近い書き込みを下に出しています。`; }
+      }
+      return { title: `${label}の予定`, sections: secs, note };
+    }
   }
   if (/会議|決定|決まっ|議事|ミーティング/.test(q)) {
     const ds = c.tasks.filter(t => t.kind === 'decision' && t.state === 'active').sort((a, b) => (b.srcTs || 0) - (a.srcTs || 0));

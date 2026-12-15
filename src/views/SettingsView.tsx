@@ -131,6 +131,6 @@ export default function SettingsView() {
             <button className="btn ghost sm" onClick={() => { setWipe(false); setWtxt(''); }}>やめる</button></div>)}
       </div>
     </Section>
-    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/16 01:00(2026年のみ表示・LINE全文)</div>
+    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/16 01:20(会議を上に表示)</div>
   </>);
 }

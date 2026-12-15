@@ -18,6 +18,7 @@ export default function Dashboard() {
     ...events.filter(e => (e.state === 'active' && e.start >= sod(now) && e.start <= we) || (e.state === 'candidate' && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1)).map(e => ({ ts: e.start, id: e.id, type: 'ev' as const, title: (e.state === 'candidate' ? '【候補】' : '') + e.title, time: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start), evi: e.evidence })),
     ...open.filter(t => t.due && t.due >= sod(now) && t.due <= we).map(t => ({ ts: t.due!, id: t.id, type: 'task' as const, title: t.title, time: (t.dueHasTime ? fmtDT(t.due!) : fmtD(t.due!)) + ' 期限', evi: t.evidence }))
   ].sort((a, b) => a.ts - b.ts);
+  const near = events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1).sort((a, b) => a.start - b.start);
   const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now).slice(0, 6);
   const hasReal = groups.some(g => !g.demo);
   const tile = (label: string, n: number, f: string, cls = '') => (
@@ -39,6 +40,18 @@ export default function Dashboard() {
       <Section title="はじめかた">
         <ol className="steps"><li>LINEのトークを開き、右上のメニュー →「その他」→「トーク履歴を送信」でTXTを保存</li><li>「読込」でそのファイルを選ぶ(複数OK)</li><li>「タスク」の候補を確認して承認</li></ol>
         <div className="btns"><button className="btn gold" onClick={() => go('import')}>LINEを読み込む</button></div>
+      </Section>
+    )}
+    {near.length > 0 && (
+      <Section title={`今日・明日の予定・会議(${near.length})`} right={<button className="link" onClick={() => go('calendar')}>カレンダー</button>}>
+        {near.map(e => (
+          <div key={e.id}>
+            <div className="line" onClick={() => openEvent(e.id)} role="button" tabIndex={0}>
+              <span className="dot ev" /> <span className="grow"><b>{fmtD(e.start)} {e.allDay ? '終日' : fmtDT(e.start).replace(/^[^ ]* /, '')}</b>　{e.state === 'candidate' ? '【候補】' : ''}{e.title}</span>
+            </div>
+            {e.evidence.length > 0 && <Evidence ids={e.evidence} context={false} />}
+          </div>
+        ))}
       </Section>
     )}
     {(tasks.length > 0 || hasReal) && (

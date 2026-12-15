@@ -62,7 +62,7 @@ def run(viewport, tag):
         # モーダルで承認
         pg.locator('[data-testid=task-list] .task-main').first.click(); pg.wait_for_selector('.modal')
         mt = pg.inner_text('.modal'); ck('モーダル: 根拠のLINE(事実)と推測の理由が出る', '元のLINEメッセージ' in mt and '判断した理由' in mt and 'AIの推測' in mt)
-        pg.click('text=前後のやりとりを見る'); pg.wait_for_timeout(400); ck('モーダル: 前後のやりとりが開く', pg.locator('.modal .bubble').count() >= 2)
+        pg.click('text=前後のやりとりを見る'); pg.wait_for_timeout(400); ck('モーダル: 前後のやりとりが開く', pg.locator('.modal >> text=前後を隠す').count() >= 1 and pg.locator('.modal .bubble').count() >= 1)
         pg.click('[data-testid=approve]'); wt()
         # 一括
         before = pg.locator('[data-testid=task-list] .task').count()

@@ -1,6 +1,6 @@
 import { useStore } from '../store';
 import { effectivePri, isLongOverdue, isOpen, isOverdue, sortTasks } from '../logic';
-import { Section, Empty, TaskRow } from '../ui';
+import { Section, Empty, TaskRow, Evidence } from '../ui';
 import { weekStart, DAY, sod, fmtD, fmtDT } from '../util';
 import { sameName } from '../extract';
 import * as db from '../db';
@@ -13,10 +13,10 @@ export default function Dashboard() {
   const waitOther = open.filter(t => t.status === 'waiting_other'), waitMe = open.filter(t => t.status === 'waiting_me'), reply = open.filter(t => t.kind === 'reply');
   const cands = tasks.filter(t => t.state === 'candidate').length + events.filter(e => e.state === 'candidate').length;
   const ws = weekStart(now), we = ws + 7 * DAY - 1;
-  type Row = { ts: number; id: string; type: 'ev' | 'task'; title: string; time: string; late?: boolean };
+  type Row = { ts: number; id: string; type: 'ev' | 'task'; title: string; time: string; late?: boolean; evi?: string[] };
   const week: Row[] = [
-    ...events.filter(e => (e.state === 'active' && e.start >= sod(now) && e.start <= we) || (e.state === 'candidate' && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1)).map(e => ({ ts: e.start, id: e.id, type: 'ev' as const, title: (e.state === 'candidate' ? '【候補】' : '') + e.title, time: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start) })),
-    ...open.filter(t => t.due && t.due >= sod(now) && t.due <= we).map(t => ({ ts: t.due!, id: t.id, type: 'task' as const, title: t.title, time: (t.dueHasTime ? fmtDT(t.due!) : fmtD(t.due!)) + ' 期限' }))
+    ...events.filter(e => (e.state === 'active' && e.start >= sod(now) && e.start <= we) || (e.state === 'candidate' && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1)).map(e => ({ ts: e.start, id: e.id, type: 'ev' as const, title: (e.state === 'candidate' ? '【候補】' : '') + e.title, time: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start), evi: e.evidence })),
+    ...open.filter(t => t.due && t.due >= sod(now) && t.due <= we).map(t => ({ ts: t.due!, id: t.id, type: 'task' as const, title: t.title, time: (t.dueHasTime ? fmtDT(t.due!) : fmtD(t.due!)) + ' 期限', evi: t.evidence }))
   ].sort((a, b) => a.ts - b.ts);
   const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now).slice(0, 6);
   const hasReal = groups.some(g => !g.demo);
@@ -45,7 +45,7 @@ export default function Dashboard() {
       <div className="brief" data-testid="brief">
         <div className="brief-h"><b>今日のブリーフィング</b><span className="dim small">{new Date(now).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })}</span></div>
         <div className="brief-s">{overdue.length > 0 && <span className="red-t">期限切れ {overdue.length}件</span>}<span>今日 {today.length}件</span><span>要返信 {reply.length}件</span><span>確認待ち(自分) {waitMe.length}件</span>{cands > 0 && <span className="goldt">未確認の候補 {cands}件</span>}</div>
-        {sortTasks([...overdue, ...today.filter(t => !isOverdue(t, now))], now).slice(0, 3).map((t, i) => <div key={t.id} className="brief-i" onClick={() => openTask(t.id)} role="button" tabIndex={0}><b>{i + 1}</b><span className="grow">{t.title}</span></div>)}
+        {sortTasks([...overdue, ...today.filter(t => !isOverdue(t, now))], now).slice(0, 3).map((t, i) => <div key={t.id}><div className="brief-i" onClick={() => openTask(t.id)} role="button" tabIndex={0}><b>{i + 1}</b><span className="grow">{t.title}</span></div><Evidence ids={t.evidence} context={false} /></div>)}
         {!overdue.length && !today.length && <div className="dim small">今日やるべき仕事はありません</div>}
       </div>
     )}
@@ -69,8 +69,11 @@ export default function Dashboard() {
     </Section>
     <Section title={`今週の予定(${week.length})`} right={<button className="link" onClick={() => go('calendar')}>カレンダー</button>}>
       {week.length ? week.map(r => (
-        <div key={r.type + r.id} className="line" onClick={() => r.type === 'ev' ? openEvent(r.id) : openTask(r.id)} role="button" tabIndex={0}>
-          <span className={`dot ${r.type}`} /> <span className="grow">{r.title}</span><span className="dim small">{r.time}</span>
+        <div key={r.type + r.id}>
+          <div className="line" onClick={() => r.type === 'ev' ? openEvent(r.id) : openTask(r.id)} role="button" tabIndex={0}>
+            <span className={`dot ${r.type}`} /> <span className="grow">{r.title}</span><span className="dim small">{r.time}</span>
+          </div>
+          {r.evi && r.evi.length > 0 && <Evidence ids={r.evi} context={false} />}
         </div>
       )) : <Empty>今週の予定・期限はありません</Empty>}
     </Section>

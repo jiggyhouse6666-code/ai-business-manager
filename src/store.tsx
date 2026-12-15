@@ -33,7 +33,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const [t, e, i, s, g] = await Promise.all([db.all<Task>('tasks'), db.all<Ev>('events'), db.all<ImportRec>('imports'), db.getSettings(), db.groupStats()]);
-    setTasks(t); setEvents(e); setImports(i.sort((a, b) => b.at - a.at)); setSettings(s); setGroups(g); setNow(Date.now()); setReady(true);
+    const y0 = new Date(new Date().getFullYear(), 0, 1).getTime();   // 今年(2026年)より前のものは出さない
+    setTasks(t.filter(x => (x.srcTs || x.due || y0) >= y0)); setEvents(e.filter(x => x.start >= y0)); setImports(i.sort((a, b) => b.at - a.at)); setSettings(s); setGroups(g); setNow(Date.now()); setReady(true);
   }, []);
   useEffect(() => { refresh().catch(err => { console.error(err); setReady(true); }); const iv = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(iv); }, [refresh]);
   // LINEリアルタイム取り込み(アプリを開いている間、30秒ごと＋画面に戻ったとき)

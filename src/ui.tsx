@@ -40,7 +40,7 @@ export function dueText(t: Task) { return t.due ? (t.dueHasTime ? fmtDT(t.due) :
 export function TaskRow({ t, onApprove, onReject, showGroup }: { t: Task; onApprove?: () => void; onReject?: () => void; showGroup?: boolean }) {
   const { now, openTask } = useStore();
   const p = effectivePri(t, now), late = isOverdue(t, now), stale = maybeIncomplete(t, now);
-  const cand = t.state === 'candidate';
+  const cand = t.state === 'candidate'; const [showL, setShowL] = useState(false);
   return (
     <div className={`task ${t.status === 'done' ? 'done' : ''} ${cand ? 'cand' : ''}`}>
       <div className="task-main" onClick={() => openTask(t.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') openTask(t.id); }}>
@@ -60,6 +60,7 @@ export function TaskRow({ t, onApprove, onReject, showGroup }: { t: Task; onAppr
           </div>
         </div>
       </div>
+      {t.evidence.length > 0 && <div className="task-line"><button className="link small" onClick={() => setShowL(!showL)}>{showL ? 'LINE本文を閉じる' : 'LINE本文を見る(全文)'}</button>{showL && <Evidence ids={t.evidence} context={false} />}</div>}
       {cand && (onApprove || onReject) && (
         <div className="task-act">
           {onApprove && <button className="btn gold sm" onClick={onApprove}>承認</button>}

@@ -15,7 +15,7 @@ export default function Dashboard() {
   const ws = weekStart(now), we = ws + 7 * DAY - 1;
   type Row = { ts: number; id: string; type: 'ev' | 'task'; title: string; time: string; late?: boolean };
   const week: Row[] = [
-    ...events.filter(e => e.state === 'active' && e.start >= sod(now) && e.start <= we).map(e => ({ ts: e.start, id: e.id, type: 'ev' as const, title: e.title, time: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start) })),
+    ...events.filter(e => (e.state === 'active' && e.start >= sod(now) && e.start <= we) || (e.state === 'candidate' && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1)).map(e => ({ ts: e.start, id: e.id, type: 'ev' as const, title: (e.state === 'candidate' ? '【候補】' : '') + e.title, time: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start) })),
     ...open.filter(t => t.due && t.due >= sod(now) && t.due <= we).map(t => ({ ts: t.due!, id: t.id, type: 'task' as const, title: t.title, time: (t.dueHasTime ? fmtDT(t.due!) : fmtD(t.due!)) + ' 期限' }))
   ].sort((a, b) => a.ts - b.ts);
   const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now).slice(0, 6);

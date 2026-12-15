@@ -147,8 +147,9 @@ export function extractGroup(msgs0: Msg[], S: ExSettings, now: number, group: st
       const needDue = force || STRONG.test(s) || WEAK.test(s) || DEADLINE.test(s) || EVENT_W.test(s) || DECISION.test(s) || QUESTION.test(s) || inDecisionList;
       const due = needDue ? (parseDue(s, m.ts) || (sents.length <= 3 ? parseDue(textAll, m.ts) : null)) : null;
       const urgent = URGENT.test(s) || URGENT.test(textAll) && sents.length <= 2;
-      let strong = force || (STRONG.test(s) && !PAST_REQ.test(s));
-      let weak = !strong && WEAK.test(s) && !THANKS.test(s);
+      const closing = /^(どうぞ|何卒|引き続き)?(よろしく|宜しく)お願い(いたし|致し)?(ます|します)[！!。\s]*$/.test(s.trim());   // 文末のあいさつだけの文は仕事にしない
+      let strong = !closing && (force || (STRONG.test(s) && !PAST_REQ.test(s)));
+      let weak = !closing && !strong && WEAK.test(s) && !THANKS.test(s);
       let title = s;
       if (strong && s.length <= 9 && /^(お願い|よろしく|宜しく|おねがい)/.test(s)) {   // 「お願いします」だけのとき: 直前の文を足す
         const prev = si > 0 ? sents[si - 1] : (() => { const pm = msgs[i - 1]; return pm && !pm.sys && pm.sender === m.sender && m.ts - pm.ts < 180e3 ? sentencesOf(pm.text).slice(-1)[0] : ''; })();

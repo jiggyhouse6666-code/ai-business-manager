@@ -41,7 +41,7 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
     const ts = open.filter(t => t.due && t.due <= tmEnd).sort((a, b) => a.due! - b.due!);
     const es = c.events.filter(e => e.state === 'active' && e.start >= tm && e.start <= tmEnd);
     const secs: ASection[] = [];
-    if (es.length) secs.push({ head: '明日の予定', items: es.map(e => ({ text: e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
+    if (es.length) secs.push({ head: '明日の予定', items: es.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
     secs.push({ head: '明日まで(期限切れも含む)の仕事', items: ts.map(t => item(t, now)) });
     return { title: '明日までに必要な準備', sections: secs, note: ts.length || es.length ? candNote : '明日までの期限の仕事・予定は見つかりませんでした。' + (candNote ? ' ' + candNote : '') };
   }
@@ -74,9 +74,9 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
   }
   if (/今日|本日|きょう/.test(q)) {
     const ts = sortTasks(open.filter(t => { const p = effectivePri(t, now); return p === 'S' || p === 'A'; }), now);
-    const es = c.events.filter(e => e.state === 'active' && e.start >= sod(now) && e.start <= eod(now));
+    const es = c.events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= eod(now));
     const secs: ASection[] = [];
-    if (es.length) secs.push({ head: '今日の予定', items: es.map(e => ({ text: e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
+    if (es.length) secs.push({ head: '今日の予定', items: es.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
     const s = ts.filter(t => effectivePri(t, now) === 'S'), a = ts.filter(t => effectivePri(t, now) === 'A');
     if (s.length) secs.push({ head: `今すぐ(${s.length}件)`, items: s.map(t => item(t, now)) });
     if (a.length) secs.push({ head: `今日・明日が期限(${a.length}件)`, items: a.map(t => item(t, now)) });

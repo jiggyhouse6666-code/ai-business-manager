@@ -169,3 +169,7 @@ label.chk{flex-direction:row;align-items:center;gap:8px;color:#ddd;font-size:13.
 .brief-i b{width:22px;height:22px;border-radius:50%;background:#c9a24b;color:#000;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
 .pasteBox{border:1px dashed #3a3a3c;border-radius:12px;padding:12px;margin-top:12px}
 .pasteBox textarea,.pasteBox input{width:100%;margin-top:8px}
+
+.sndr{margin-top:6px}.sndr-row{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #2a2a2c;color:#ddd;font-size:14px}
+.mini2{border:1px solid var(--line,#3a3a3c);background:none;color:#ccc;border-radius:10px;font-size:13px;padding:8px 10px;cursor:pointer;min-height:38px}
+.mini2.on{background:#c9a24b;color:#000;border-color:#c9a24b;font-weight:700}

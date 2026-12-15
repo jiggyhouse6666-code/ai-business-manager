@@ -15,7 +15,10 @@ export default function SettingsView() {
   const [senders, setSenders] = useState<{ name: string; n: number }[]>([]);
   useEffect(() => { db.sendersOf().then(setSenders); }, [groups.length]);
   useEffect(() => { setMe(settings.myNames.join('\n')); setBoss(settings.bossNames.join('\n')); }, [settings.myNames.join('|'), settings.bossNames.join('|')]);
-  const addName = (target: 'me' | 'boss', n: string) => { const f = target === 'me' ? [me, setMe] as const : [boss, setBoss] as const; f[1](split(f[0] + '\n' + n).join('\n')); };
+  const addName = (target: 'me' | 'boss', n: string) => {   // 片方に入れたら、もう片方からは外す(自分と社長が混ざらないように)
+    const rm = (v: string) => split(v).filter(x => x !== n).join('\n');
+    if (target === 'me') { setMe(split(me + '\n' + n).join('\n')); setBoss(rm(boss)); } else { setBoss(split(boss + '\n' + n).join('\n')); setMe(rm(me)); }
+  };
   const saveNames = async (rex: boolean) => {
     const s = { ...settings, myNames: split(me), bossNames: split(boss) }; await db.saveSettings(s); busy(rex ? '候補を探し直しています…' : null);
     if (rex) { const r = await reextract(); toast(`保存しました(新しい候補 ${r.newTasks}件)`); } else toast('保存しました');
@@ -64,7 +67,11 @@ export default function SettingsView() {
       <div className="small dim">LINEで表示される、あなたの名前です(複数OK・1行に1つ)。これで「自分の仕事」と「他人に頼んだ仕事」を分けます。</div>
       <label>自分の名前<textarea rows={2} value={me} onChange={e => setMe(e.target.value)} placeholder="例: しん" data-testid="my-names" /></label>
       <label>社長・上長の名前<textarea rows={2} value={boss} onChange={e => setBoss(e.target.value)} placeholder="例: 山田社長" data-testid="boss-names" /></label>
-      {senders.length > 0 && <div className="small dim">読み込んだトークの送信者(タップで追加): <div className="chips wrap">{senders.slice(0, 14).map(s => <span key={s.name} className="sug"><button className="chip" onClick={() => addName('me', s.name)}>{s.name}</button><button className="mini" onClick={() => addName('boss', s.name)} aria-label={`${s.name}を社長に`}>社長</button></span>)}</div></div>}
+      {senders.length > 0 && <div className="small dim">読み込んだトークの送信者。名前の右のボタンで「自分」か「社長・上長」に入れます:
+        <div className="sndr">{senders.slice(0, 14).map(x => { const isMe = split(me).includes(x.name), isBoss = split(boss).includes(x.name); return (
+          <div key={x.name} className="sndr-row"><span className="grow">{x.name}</span>
+            <button className={`mini2 ${isMe ? 'on' : ''}`} onClick={() => addName('me', x.name)} data-testid="add-me">{isMe ? '✓ 自分' : '自分'}</button>
+            <button className={`mini2 ${isBoss ? 'on' : ''}`} onClick={() => addName('boss', x.name)} data-testid="add-boss">{isBoss ? '✓ 社長・上長' : '社長・上長'}</button></div>); })}</div></div>}
       <div className="btns"><button className="btn gold" onClick={() => saveNames(true)} data-testid="save-names">保存して候補を探し直す</button><button className="btn" onClick={() => saveNames(false)}>保存だけ</button></div>
     </Section>
 

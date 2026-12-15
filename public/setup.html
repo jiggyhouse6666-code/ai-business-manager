@@ -1,0 +1,35 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>受け口のつくりかた</title>
+<style>body{background:#0b0b0c;color:#eee;font:16px/1.6 -apple-system,sans-serif;margin:0;padding:16px;max-width:640px;margin:auto}h1{color:#e0b860;font-size:20px}h2{color:#e0b860;font-size:16px;margin-top:26px}
+input,textarea{width:100%;box-sizing:border-box;background:#121214;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;font-size:16px}textarea{height:180px;font:12px monospace}
+button{background:#e0b860;color:#1a1204;border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:16px;margin:8px 0}.k{background:#17140b;border:1px solid #e0b860;border-radius:10px;padding:10px;word-break:break-all;font-family:monospace}small{color:#999}</style></head><body>
+<h1>LINEリアルタイム取り込み 受け口のつくりかた</h1>
+<small>すべて無料。トークンはこのページの中だけで使われ、どこにも送られません。</small>
+<h2>① LINEのトークン(長期チャネルアクセストークン)を貼る</h2>
+<input id="tok" placeholder="LINE Developersで発行した長いトークン" autocapitalize="off" autocorrect="off">
+<h2>② コードを作ってコピー</h2>
+<button id="gen">コードを作る</button>
+<div>合言葉(キー): <div class="k" id="key">-</div><small>あとでアプリの設定に入れます。</small></div>
+<textarea id="code" readonly></textarea>
+<button id="copy">コードをコピー</button><span id="ok"></span>
+<h2>③ Googleスクリプトに貼る</h2>
+<ol><li><b>script.google.com</b> を開く(Googleにログイン)</li><li>「新しいプロジェクト」→ 中身を全部消して、コピーしたコードを貼る</li><li>右上「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」</li><li>「次のユーザーとして実行: 自分」「アクセスできるユーザー: <b>全員</b>」→ デプロイ(許可を求められたら許可)</li><li>出てきた「ウェブアプリのURL」をコピー</li></ol>
+<h2>④ URLを2か所に入れる</h2>
+<ol><li>LINE公式アカウントの設定(Messaging API)の Webhook URL に <b>URL?k=合言葉</b> の形で入れて、Webhookをオン</li><li>AI秘書の「設定」→「LINEリアルタイム取り込み」に、URLと合言葉を入れて保存</li></ol>
+<script>
+const T=`const K='__KEY__';const TOKEN='__TOKEN__';
+function sh_(){const P=PropertiesService.getScriptProperties();let id=P.getProperty('SS');let ss;if(id){ss=SpreadsheetApp.openById(id)}else{ss=SpreadsheetApp.create('X8 LINE受信ログ');P.setProperty('SS',ss.getId())}return ss.getSheets()[0]}
+function out_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
+function api_(path){try{const r=UrlFetchApp.fetch('https://api.line.me/v2/bot/'+path,{headers:{Authorization:'Bearer '+TOKEN},muteHttpExceptions:true});if(r.getResponseCode()!==200)return null;return JSON.parse(r.getContentText())}catch(e){return null}}
+function cached_(key,fn){const c=CacheService.getScriptCache();const v=c.get(key);if(v)return v;const r=fn();if(r)c.put(key,r,21600);return r}
+function group_(s){if(s.type==='group')return cached_('g'+s.groupId,function(){const j=api_('group/'+s.groupId+'/summary');return j&&j.groupName})||'LINEグループ';return 'LINEトーク'}
+function who_(s){if(!s.userId)return 'メンバー';const p=s.type==='group'?'group/'+s.groupId:'room/'+s.roomId;return cached_('u'+s.userId,function(){const j=api_(p+'/member/'+s.userId);return j&&j.displayName})||('メンバー'+s.userId.slice(-4))}
+function doPost(e){try{if(e.parameter.k!==K)return out_({ok:false});const b=JSON.parse(e.postData.contents);const rows=[];
+(b.events||[]).forEach(function(ev){if(ev.type!=='message'||!ev.message||ev.message.type!=='text')return;const s=ev.source;if(s.type==='user')return;rows.push([ev.timestamp,group_(s),who_(s),ev.message.text])});
+if(rows.length){const sh=sh_();const r=sh.getRange(sh.getLastRow()+1,1,rows.length,4);r.setNumberFormat('@');r.setValues(rows.map(function(x){return [String(x[0]),x[1],x[2],x[3]]}))}}catch(err){console.error(err)}return out_({ok:true})}
+function doGet(e){if(e.parameter.k!==K)return out_({ok:false});const since=Number(e.parameter.since||0);const sh=sh_();const n=sh.getLastRow();if(n<1)return out_({ok:true,rows:[]});const st=Math.max(1,n-1500);const v=sh.getRange(st,1,n-st+1,4).getValues();
+const rows=v.map(function(x){return [Number(x[0]),x[1],x[2],x[3]]}).filter(function(x){return x[0]>since});return out_({ok:true,rows:rows})}`;
+const $=i=>document.getElementById(i);
+$('gen').onclick=()=>{const k=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b=>b.toString(16).padStart(2,'0')).join('');
+const tok=$('tok').value.trim().replace(/[^A-Za-z0-9+\/=_\-.]/g,'');$('key').textContent=k;$('code').value=T.replace('__KEY__',k).replace('__TOKEN__',tok)};
+$('copy').onclick=async()=>{$('code').select();try{await navigator.clipboard.writeText($('code').value);$('ok').textContent=' コピーしました'}catch(e){document.execCommand('copy');$('ok').textContent=' コピーしました'}};
+</script></body></html>

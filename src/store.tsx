@@ -1,3 +1,4 @@
+import { syncLive } from './live';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task, Ev, ImportRec, Settings } from './types';
@@ -35,6 +36,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTasks(t); setEvents(e); setImports(i.sort((a, b) => b.at - a.at)); setSettings(s); setGroups(g); setNow(Date.now()); setReady(true);
   }, []);
   useEffect(() => { refresh().catch(err => { console.error(err); setReady(true); }); const iv = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(iv); }, [refresh]);
+  // LINEリアルタイム取り込み(アプリを開いている間、30秒ごと＋画面に戻ったとき)
+  const syncing = useRef(false);
+  useEffect(() => {
+    if (!ready || !settings.liveUrl) return;
+    const run = async () => { if (syncing.current) return; syncing.current = true; try { const r = await syncLive(); if (r.added) { await refresh(); setToastMsg(`LINEの新着 ${r.added}件を取り込みました`); clearTimeout(tt.current); tt.current = window.setTimeout(() => setToastMsg(null), 3200); } } catch (e) { console.error(e); } finally { syncing.current = false; } };
+    run(); const iv = setInterval(run, 30000); const vis = () => { if (document.visibilityState === 'visible') run(); }; document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', vis); };
+  }, [ready, settings.liveUrl, refresh]);
   const toast = useCallback((m: string) => { setToastMsg(m); clearTimeout(tt.current); tt.current = window.setTimeout(() => setToastMsg(null), 3200); }, []);
   const go = useCallback((view: View, opts?: Nav['opts']) => { setNav(p => ({ view, opts, n: p.n + 1 })); window.scrollTo(0, 0); }, []);
   const hasDemo = tasks.some(t => t.demo) || events.some(e => e.demo) || groups.some(g => g.demo);

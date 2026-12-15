@@ -34,7 +34,7 @@ export type ImportRec = {
   id: string; fileName: string; group: string; at: number;
   added: number; dup: number; total: number; from: number; to: number; demo?: boolean;
 };
-export type Settings = { myNames: string[]; bossNames: string[]; lastBackup?: number; lastExport?: { at: number; map: Record<string, string> } };
+export type Settings = { myNames: string[]; bossNames: string[]; lastBackup?: number; lastExport?: { at: number; map: Record<string, string> }; liveUrl?: string; liveKey?: string; liveLast?: number };
 export const DEFAULT_SETTINGS: Settings = { myNames: [], bossNames: [] };
 
 export const KIND_LABEL: Record<Kind, string> = {

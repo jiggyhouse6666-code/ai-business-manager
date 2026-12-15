@@ -6,12 +6,14 @@ import { reextract } from '../service';
 import { buildExport, importClaude } from '../claude';
 import { exportAll, restore, download, shareFile, persistStatus, requestPersist } from '../backup';
 import { ymd, fmtFull } from '../util';
+import { syncLive } from '../live';
 
 const split = (s: string) => [...new Set(s.split(/[\n,、，]+/).map(x => x.trim()).filter(Boolean))];
 
 export default function SettingsView() {
   const { settings, groups, refresh, toast, busy, hasDemo } = useStore();
   const [me, setMe] = useState(settings.myNames.join('\n')), [boss, setBoss] = useState(settings.bossNames.join('\n'));
+  const [liveUrl, setLiveUrl] = useState(settings.liveUrl || ''), [liveKey, setLiveKey] = useState(settings.liveKey || '');
   const [senders, setSenders] = useState<{ name: string; n: number }[]>([]);
   useEffect(() => { db.sendersOf().then(setSenders); }, [groups.length]);
   useEffect(() => { setMe(settings.myNames.join('\n')); setBoss(settings.bossNames.join('\n')); }, [settings.myNames.join('|'), settings.bossNames.join('|')]);
@@ -75,6 +77,13 @@ export default function SettingsView() {
       <div className="btns"><button className="btn gold" onClick={() => saveNames(true)} data-testid="save-names">保存して候補を探し直す</button><button className="btn" onClick={() => saveNames(false)}>保存だけ</button></div>
     </Section>
 
+    <Section title="LINEリアルタイム取り込み">
+      <div className="small dim">LINE公式アカウント(Bot)をグループに入れると、発言が自動で入ってきます。受け口の準備は <a className="link" href="./setup.html">こちらの手順ページ</a>。</div>
+      <label>受け口のURL<input value={liveUrl} onChange={e => setLiveUrl(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" autoCapitalize="off" autoCorrect="off" data-testid="live-url" /></label>
+      <label>合言葉(キー)<input value={liveKey} onChange={e => setLiveKey(e.target.value)} autoCapitalize="off" autoCorrect="off" data-testid="live-key" /></label>
+      <div className="btns"><button className="btn gold" data-testid="live-save" onClick={async () => { await db.saveSettings({ ...settings, liveUrl: liveUrl.trim(), liveKey: liveKey.trim(), liveLast: settings.liveUrl === liveUrl.trim() ? settings.liveLast : 0 }); await refresh(); toast('保存しました'); }}>保存</button>
+        <button className="btn" data-testid="live-test" onClick={async () => { busy('受け口を確認しています…'); const r = await syncLive(); busy(null); await refresh(); toast(r.error ? r.error : `つながりました(新着 ${r.added}件)`); }}>今すぐ取り込む</button></div>
+    </Section>
     <Section title="Claude連携(高度な分析・無料)">
       <div className="small dim">APIは使いません。①分析用データをコピー → ②Claudeのアプリに貼り付け → ③返ってきたJSONをここへ貼り付け、の流れです。結果は「候補」に入るので、あなたが確認してから承認します。</div>
       <div className="row2">

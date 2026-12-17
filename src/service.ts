@@ -5,6 +5,7 @@ import type { ParsedFile } from './parser';
 import { extractGroup } from './extract';
 import { DEMO_SETTINGS, demoFiles } from './demo';
 import { uid } from './util';
+import { autoSnap, lost, restoreMissing } from './safety';
 
 export type Preview = { id: string; pf: ParsedFile; group: string; newCount: number; dupCount: number; from: number; to: number };
 
@@ -58,8 +59,18 @@ export async function loadDemo(): Promise<CommitResult> {
   return commit(items, true);
 }
 
-export type ExResult = { newTasks: number; newEvents: number; removed: number; autoDone: number };
+export type ExResult = { newTasks: number; newEvents: number; removed: number; autoDone: number; warn?: string };
+// 再抽出の前に退避し、終わったら比べる。承認・却下・完了したものや有効な予定が減っていたら、自動で戻す
 export async function reextract(groups?: string[]): Promise<ExResult> {
+  const snap = await autoSnap('再抽出の前', 30 * 60e3);
+  const r = await reextractCore(groups);
+  if (snap) {
+    const l = await lost(snap);
+    if (l.tasks.length || l.events.length) { await restoreMissing(snap); return { ...r, warn: `承認済みなどの ${l.tasks.length + l.events.length} 件が消えかけたので、自動で戻しました` }; }
+  }
+  return r;
+}
+async function reextractCore(groups?: string[]): Promise<ExResult> {
   const settings = await db.getSettings();
   const stats = await db.groupStats();
   const targets = groups ? stats.filter(g => groups.includes(g.group)) : stats;

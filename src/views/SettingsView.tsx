@@ -3,6 +3,8 @@ import { useStore } from '../store';
 import { Section } from '../ui';
 import * as db from '../db';
 import { reextract } from '../service';
+import { counts, listSnaps, takeSnap, lost, restoreMissing, restoreStates } from '../safety';
+import type { Snap, Counts } from '../safety';
 import { buildExport, importClaude } from '../claude';
 import { exportAll, restore, download, shareFile, persistStatus, requestPersist } from '../backup';
 import { ymd, fmtFull } from '../util';
@@ -14,6 +16,9 @@ export default function SettingsView() {
   const { settings, groups, refresh, toast, busy, hasDemo } = useStore();
   const [me, setMe] = useState(settings.myNames.join('\n')), [boss, setBoss] = useState(settings.bossNames.join('\n'));
   const [liveUrl, setLiveUrl] = useState(settings.liveUrl || ''), [liveKey, setLiveKey] = useState(settings.liveKey || '');
+  const [snaps, setSnaps] = useState<Snap[]>([]); const [cnt, setCnt] = useState<Counts | null>(null); const [smsg, setSmsg] = useState('');
+  const loadSafe = async () => { setSnaps(await listSnaps()); setCnt(await counts()); };
+  useEffect(() => { loadSafe().catch(() => {}); }, [groups.length]);
   const [senders, setSenders] = useState<{ name: string; n: number }[]>([]);
   useEffect(() => { db.sendersOf().then(setSenders); }, [groups.length]);
   useEffect(() => { setMe(settings.myNames.join('\n')); setBoss(settings.bossNames.join('\n')); }, [settings.myNames.join('|'), settings.bossNames.join('|')]);
@@ -117,6 +122,23 @@ export default function SettingsView() {
       {bmsg && <div className="note" data-testid="backup-msg">{bmsg}</div>}
     </Section>
 
+    <Section title="データの安全(退避と件数チェック)">
+      {cnt && <div className="small" data-testid="counts">いまの件数: メッセージ {cnt.messages} ／ タスク {cnt.tasks}(候補 {cnt.cand}・承認済み {cnt.active}・却下 {cnt.rejected}・未完了 {cnt.open}) ／ 予定 {cnt.events}</div>}
+      <div className="small dim">大きな変更の前と1日1回、自動で退避します(この端末の中)。「改善前」の退避は消えません。</div>
+      <div className="btns"><button className="btn gold sm" data-testid="snap-now" onClick={async () => { await takeSnap('manual', '手動で退避'); await loadSafe(); toast('いまの状態を退避しました'); }}>いま退避する</button></div>
+      {snaps.map(sn => (
+        <div key={sn.key} className="card tight" data-testid="snap">
+          <div className="small"><b>{sn.kind === 'base' ? '改善前の状態' : sn.kind === 'manual' ? '手動' : '自動'}</b> {fmtFull(sn.at)}　{sn.reason}</div>
+          <div className="small dim">メッセージ {sn.counts.messages} ／ タスク {sn.counts.tasks}(候補 {sn.counts.cand}・承認済み {sn.counts.active}・却下 {sn.counts.rejected}) ／ 予定 {sn.counts.events}</div>
+          <div className="btns">
+            <button className="btn sm" onClick={async () => { const l = await lost(sn); setSmsg(l.tasks.length || l.events.length || l.messages ? `この退避より減っている: タスク ${l.tasks.length}件・予定 ${l.events.length}件・メッセージ ${l.messages}件` : 'この退避から減ったものはありません(承認・却下・完了・予定・メッセージ)'); }}>いまと比べる</button>
+            <button className="btn sm" onClick={async () => { const r = await restoreMissing(sn); await refresh(); await loadSafe(); setSmsg(`消えていたものを戻しました: タスク ${r.tasks}件・予定 ${r.events}件(いまある分は変えていません)`); }}>消えたものだけ戻す</button>
+            <button className="btn ghost sm" onClick={async () => { if (!window.confirm('この退避の時点の「承認・却下・完了」などの状態に戻します。そのあとに変えた分は上書きされます。よろしいですか?')) return; const n = await restoreStates(sn); await refresh(); await loadSafe(); setSmsg(`状態を戻しました: ${n}件`); }}>状態も戻す</button>
+          </div>
+        </div>))}
+      {smsg && <div className="note" data-testid="snap-msg">{smsg}</div>}
+    </Section>
+
     <Section title="データの保存状態">
       <div className="small">保存先: この端末のブラウザ内(IndexedDB) ／ 使用量 {mb(stor.usage)} ／ 永続化: <b>{stor.persisted ? 'オン(消えにくい)' : 'オフ'}</b></div>
       {!stor.persisted && <div className="btns"><button className="btn sm" onClick={async () => { const ok = await requestPersist(); setStor(await persistStatus()); toast(ok ? '永続化をオンにしました' : 'ブラウザが許可しませんでした。ホーム画面に追加すると安定します'); }} data-testid="persist">データを消えにくくする</button></div>}
@@ -131,6 +153,6 @@ export default function SettingsView() {
             <button className="btn ghost sm" onClick={() => { setWipe(false); setWtxt(''); }}>やめる</button></div>)}
       </div>
     </Section>
-    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/16 01:55(日付つきの会議の質問に答える)</div>
+    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/17 16:00(データの退避と件数チェック)</div>
   </>);
 }

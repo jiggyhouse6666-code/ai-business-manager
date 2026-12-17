@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Task, Ev, ImportRec, Settings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 import * as db from './db';
+import { ensureBase, autoSnap } from './safety';
 
 export type View = 'home' | 'tasks' | 'secretary' | 'calendar' | 'import' | 'settings';
 export type Nav = { view: View; opts?: { filter?: string; group?: string }; n: number };
@@ -37,6 +38,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTasks(t.filter(x => (x.srcTs || x.due || y0) >= y0)); setEvents(e.filter(x => x.start >= y0)); setImports(i.sort((a, b) => b.at - a.at)); setSettings(s); setGroups(g); setNow(Date.now()); setReady(true);
   }, []);
   useEffect(() => { refresh().catch(err => { console.error(err); setReady(true); }); const iv = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(iv); }, [refresh]);
+  // データを守る退避: 最初の1回(改善前の状態)と、1日1回の自動退避
+  useEffect(() => { if (!ready) return; (async () => { try { await ensureBase(); await autoSnap('1日1回の自動退避', 20 * 3600e3); } catch (e) { console.error(e); } })(); }, [ready]);
   // LINEリアルタイム取り込み(アプリを開いている間、30秒ごと＋画面に戻ったとき)
   const syncing = useRef(false);
   useEffect(() => {

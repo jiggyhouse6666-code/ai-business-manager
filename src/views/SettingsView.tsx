@@ -123,7 +123,7 @@ export default function SettingsView() {
     </Section>
 
     <Section title="データの安全(退避と件数チェック)">
-      {cnt && <div className="small" data-testid="counts">いまの件数: メッセージ {cnt.messages} ／ タスク {cnt.tasks}(候補 {cnt.cand}・承認済み {cnt.active}・却下 {cnt.rejected}・未完了 {cnt.open}) ／ 予定 {cnt.events}</div>}
+      {cnt && <div className="small" data-testid="counts">いまの件数(全部・古いものも含む): メッセージ {cnt.messages} ／ タスク {cnt.tasks}(候補 {cnt.cand}・承認済み {cnt.active}・却下 {cnt.rejected}・未完了 {cnt.open}) ／ 予定 {cnt.events}</div>}
       <div className="small dim">大きな変更の前と1日1回、自動で退避します(この端末の中)。「改善前」の退避は消えません。</div>
       <div className="btns"><button className="btn gold sm" data-testid="snap-now" onClick={async () => { await takeSnap('manual', '手動で退避'); await loadSafe(); toast('いまの状態を退避しました'); }}>いま退避する</button></div>
       {snaps.map(sn => (
@@ -153,6 +153,6 @@ export default function SettingsView() {
             <button className="btn ghost sm" onClick={() => { setWipe(false); setWtxt(''); }}>やめる</button></div>)}
       </div>
     </Section>
-    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/17 16:00(データの退避と件数チェック)</div>
+    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/17 16:20(2か月より前は表示しない)</div>
   </>);
 }

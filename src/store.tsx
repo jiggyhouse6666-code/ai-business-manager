@@ -34,8 +34,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const [t, e, i, s, g] = await Promise.all([db.all<Task>('tasks'), db.all<Ev>('events'), db.all<ImportRec>('imports'), db.getSettings(), db.groupStats()]);
-    const y0 = new Date(new Date().getFullYear(), 0, 1).getTime();   // 今年(2026年)より前のものは出さない
-    setTasks(t.filter(x => (x.srcTs || x.due || y0) >= y0)); setEvents(e.filter(x => x.start >= y0)); setImports(i.sort((a, b) => b.at - a.at)); setSettings(s); setGroups(g); setNow(Date.now()); setReady(true);
+    const c = new Date(); c.setMonth(c.getMonth() - 2); c.setHours(0, 0, 0, 0); const y0 = c.getTime();   // 2か月より前のものは出さない(データは消さず、表示だけ)
+    setTasks(t.filter(x => Math.max(x.srcTs || 0, x.due || 0) >= y0)); setEvents(e.filter(x => x.start >= y0)); setImports(i.sort((a, b) => b.at - a.at)); setSettings(s); setGroups(g); setNow(Date.now()); setReady(true);
   }, []);
   useEffect(() => { refresh().catch(err => { console.error(err); setReady(true); }); const iv = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(iv); }, [refresh]);
   // データを守る退避: 最初の1回(改善前の状態)と、1日1回の自動退避

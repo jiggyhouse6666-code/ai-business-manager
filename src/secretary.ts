@@ -1,6 +1,6 @@
 import type { Task, Ev, Settings } from './types';
 import { KIND_LABEL, STATUS_LABEL } from './types';
-import { effectivePri, isLongOverdue, isOpen, isOverdue, maybeIncomplete, sortTasks } from './logic';
+import { effectivePri, isLongOverdue, isOpen, isOverdue, maybeIncomplete, sortNearest, sortTasks } from './logic';
 import { fmtD, fmtDT, eod, sod, DAY, clip } from './util';
 import { aliasesOf, sameName } from './extract';
 import * as db from './db';
@@ -39,7 +39,7 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
   if (/明日|準備/.test(q)) {
     const tm = sod(now) + DAY, tmEnd = eod(tm);
     const ts = open.filter(t => t.due && t.due <= tmEnd).sort((a, b) => a.due! - b.due!);
-    const es = c.events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= tm && e.start <= tmEnd);
+    const es = sortNearest(c.events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= tm && e.start <= tmEnd), now, e => e.start, e => e.allDay);
     const secs: ASection[] = [];
     if (es.length) secs.push({ head: '明日の予定', items: es.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
     secs.push({ head: '明日まで(期限切れも含む)の仕事', items: ts.map(t => item(t, now)) });
@@ -75,7 +75,7 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
     if (dm) { const y = new Date(now).getFullYear(); const d0 = new Date(y, Number(dm[1]) - 1, Number(dm[2])).getTime(); from = sod(d0); to = eod(d0); label = `${dm[1]}/${dm[2]}`; }
     else if (/今日|本日/.test(q)) { from = sod(now); to = eod(now); label = '今日'; }
     else if (/明日|あした/.test(q)) { from = sod(now) + DAY; to = eod(from); label = '明日'; }
-    const hit = evs.filter(e => e.start >= from && e.start <= to).sort((a, b) => a.start - b.start);
+    const hit = sortNearest(evs.filter(e => e.start >= from && e.start <= to), now, e => e.start, e => e.allDay);
     if (hit.length || dm || /今日|本日|明日|あした|予定|スケジュール|いつ/.test(q)) {
       const items: AItem[] = hit.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start), evidence: e.evidence }));
       const secs: ASection[] = [{ head: `${label}の予定・会議(${items.length}件)`, items }];
@@ -94,7 +94,7 @@ export async function ask(q0: string, c: Ctx): Promise<Answer> {
   }
   if (/今日|本日|きょう/.test(q)) {
     const ts = sortTasks(open.filter(t => { const p = effectivePri(t, now); return p === 'S' || p === 'A'; }), now);
-    const es = c.events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= eod(now));
+    const es = sortNearest(c.events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= eod(now)), now, e => e.start, e => e.allDay);
     const secs: ASection[] = [];
     if (es.length) secs.push({ head: '今日の予定', items: es.map(e => ({ text: (e.state === 'candidate' ? '【候補】' : '') + e.title, sub: e.allDay ? '終日' : fmtDT(e.start), evidence: e.evidence })) });
     const s = ts.filter(t => effectivePri(t, now) === 'S'), a = ts.filter(t => effectivePri(t, now) === 'A');

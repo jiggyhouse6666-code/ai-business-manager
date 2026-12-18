@@ -1,6 +1,14 @@
 import type { Task, Pri } from './types';
 import { DAY, eod, weekStart } from './util';
 
+/** 予定の並び: 今から先のものを近い順に上へ。もう過ぎたものは、その下に新しい順 */
+export function sortNearest<T>(arr: T[], now: number, ts: (x: T) => number, allDay?: (x: T) => boolean): T[] {
+  const isUp = (x: T) => (allDay && allDay(x) ? eod(ts(x)) : ts(x)) >= now;
+  const up = arr.filter(isUp).sort((a, b) => ts(a) - ts(b));
+  const past = arr.filter(x => !isUp(x)).sort((a, b) => ts(b) - ts(a));
+  return [...up, ...past];
+}
+
 export const isOpen = (t: Task) => t.state === 'active' && t.kind !== 'decision' && t.status !== 'done' && t.status !== 'hold';
 /** 期限を3週間以上過ぎたものは、秘書・ホームの「今やること」には出さない(タスク一覧には残る) */
 export const isLongOverdue = (t: Task, now: number) => !!t.due && now - t.due > 21 * 86400000;

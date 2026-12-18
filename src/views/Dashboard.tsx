@@ -1,5 +1,5 @@
 import { useStore } from '../store';
-import { effectivePri, isLongOverdue, isOpen, isOverdue, sortTasks } from '../logic';
+import { effectivePri, isLongOverdue, isOpen, isOverdue, sortNearest, sortTasks } from '../logic';
 import { Section, Empty, TaskRow, Evidence } from '../ui';
 import { weekStart, DAY, sod, fmtD, fmtDT } from '../util';
 import { sameName } from '../extract';
@@ -17,8 +17,9 @@ export default function Dashboard() {
   const week: Row[] = [
     ...events.filter(e => (e.state === 'active' && e.start >= sod(now) && e.start <= we) || (e.state === 'candidate' && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1)).map(e => ({ ts: e.start, id: e.id, type: 'ev' as const, title: (e.state === 'candidate' ? '【候補】' : '') + e.title, time: e.allDay ? fmtD(e.start) + ' 終日' : fmtDT(e.start), evi: e.evidence })),
     ...open.filter(t => t.due && t.due >= sod(now) && t.due <= we).map(t => ({ ts: t.due!, id: t.id, type: 'task' as const, title: t.title, time: (t.dueHasTime ? fmtDT(t.due!) : fmtD(t.due!)) + ' 期限', evi: t.evidence }))
-  ].sort((a, b) => a.ts - b.ts);
-  const near = events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1).sort((a, b) => a.start - b.start);
+  ];
+  const weekSorted = sortNearest(week, now, r => r.ts);
+  const near = sortNearest(events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1), now, e => e.start, e => e.allDay);
   const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now).slice(0, 6);
   const hasReal = groups.some(g => !g.demo);
   const tile = (label: string, n: number, f: string, cls = '') => (
@@ -81,7 +82,7 @@ export default function Dashboard() {
       {important.length ? important.map(t => <TaskRow key={t.id} t={t} />) : <Empty>重要案件はありません</Empty>}
     </Section>
     <Section title={`今週の予定(${week.length})`} right={<button className="link" onClick={() => go('calendar')}>カレンダー</button>}>
-      {week.length ? week.map(r => (
+      {week.length ? weekSorted.map(r => (
         <div key={r.type + r.id}>
           <div className="line" onClick={() => r.type === 'ev' ? openEvent(r.id) : openTask(r.id)} role="button" tabIndex={0}>
             <span className={`dot ${r.type}`} /> <span className="grow">{r.title}</span><span className="dim small">{r.time}</span>

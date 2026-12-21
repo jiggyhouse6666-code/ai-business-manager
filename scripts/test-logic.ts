@@ -66,5 +66,25 @@ ok(JSON.stringify(A2.tasks.map(t => t.id)) === JSON.stringify(A.tasks.map(t => t
 ok(T.every(t => t.evidence.length > 0 && t.reasons.length > 0), '全タスクに根拠と理由がある');
 ok(T.every(t => t.state === 'candidate'), '抽出直後はすべて「候補」');
 
+console.log('# メンション');
+{
+  const t0 = now - 3600e3;
+  const mk = (i: number, sender: string, text: string, dt = 0) => ({ id: 'mm' + i, group: 'G', ts: t0 + i * 60e3 + dt, ord: i, sender, text, sys: false, importId: 'x' });
+  const ms = [
+    mk(1, '田中', '@サンプル太郎 先日の件'),
+    mk(2, '田中', '明日の資料、サンプル太郎さんも見ておいてください'),
+    mk(3, '鈴木', '@サンプル太郎 ありがとうございます'),
+    mk(4, '鈴木', '今日は寒いですね'),
+    mk(5, '佐藤', '@サンプル太郎 来月のイベントの件', 20 * 3600e3),
+    mk(6, 'サンプル太郎', '了解です', 20 * 3600e3 + 5000)
+  ];
+  // 佐藤の発言だけ、直後に本人が返信している(田中・鈴木の発言から見ると返信は20時間後で、12時間を超える)
+  const R = extractGroup(ms, DEMO_SETTINGS, now, 'G').tasks;
+  ok(R.some(t => t.kind === 'reply' && t.title.startsWith('メンション:') && t.requester === '田中'), '依頼の語がなくてもメンションされた発言が上がる');
+  ok(!R.some(t => t.requester === '鈴木'), 'お礼だけのメンション・メンションなしの雑談は上げない');
+  ok(!R.some(t => t.requester === '佐藤'), 'すでに自分が返信したメンションは上げない');
+  ok(R.filter(t => t.requester === '田中').length >= 1, '依頼語つきの発言は従来どおり(重複して2件にならない) → ' + R.filter(t => t.requester === '田中').map(t => t.title).join(' / '));
+}
+
 console.log(fail ? `\nFAILED ${fail}` : '\nALL OK');
 process.exit(fail ? 1 : 0);

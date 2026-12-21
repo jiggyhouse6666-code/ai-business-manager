@@ -5,6 +5,7 @@ import type { Task, Ev, ImportRec, Settings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 import * as db from './db';
 import { ensureBase, autoSnap } from './safety';
+import { reextract } from './service';
 
 export type View = 'home' | 'tasks' | 'secretary' | 'calendar' | 'import' | 'settings';
 export type Nav = { view: View; opts?: { filter?: string; group?: string }; n: number };
@@ -39,7 +40,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { refresh().catch(err => { console.error(err); setReady(true); }); const iv = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(iv); }, [refresh]);
   // データを守る退避: 最初の1回(改善前の状態)と、1日1回の自動退避
-  useEffect(() => { if (!ready) return; (async () => { try { await ensureBase(); await autoSnap('1日1回の自動退避', 20 * 3600e3); } catch (e) { console.error(e); } })(); }, [ready]);
+  useEffect(() => { if (!ready) return; (async () => { try { await ensureBase(); await autoSnap('1日1回の自動退避', 20 * 3600e3);
+      // 抽出ルールを変えた版では、読み込み済みのトークにも1回だけ当てはめる(承認・却下したものは変えない)
+      const RULE_VER = '2026-12-21-mention'; const rv = await db.get<{ key: string; value: string }>('kv', 'ruleVer');
+      if (rv?.value !== RULE_VER) { if (await db.count('messages')) { await autoSnap('抽出ルール更新の前', 0); await reextract(); await refresh(); } await db.put('kv', { key: 'ruleVer', value: RULE_VER }); } } catch (e) { console.error(e); } })(); }, [ready]);
   // LINEリアルタイム取り込み(アプリを開いている間、30秒ごと＋画面に戻ったとき)
   const syncing = useRef(false);
   useEffect(() => {

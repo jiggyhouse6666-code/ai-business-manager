@@ -143,6 +143,7 @@ export function extractGroup(msgs0: Msg[], S: ExSettings, now: number, group: st
       }
       units.push({ s, si, force: false });
     });
+    const sz0 = tasks.size;
     units.forEach(({ s, si, force }) => {
       const needDue = force || STRONG.test(s) || WEAK.test(s) || DEADLINE.test(s) || EVENT_W.test(s) || DECISION.test(s) || QUESTION.test(s) || inDecisionList;
       const due = needDue ? (parseDue(s, m.ts) || (sents.length <= 3 ? parseDue(textAll, m.ts) : null)) : null;
@@ -219,6 +220,15 @@ export function extractGroup(msgs0: Msg[], S: ExSettings, now: number, group: st
         addTask(m, si, 'reply', '返信: ' + s, { conf, reasons, due, urgent, owner: meLabel, requester: m.sender, ev: [m.id] });
       }
     });
+    // --- メンションされたのに、依頼の語がなくて何も上がらなかった発言: 「要返信」として上げる(すでに自分が返信していれば出さない)
+    if (!mine && mentionsMe && tasks.size === sz0 && !repliedByMe(i)) {
+      const first = sents[0] || textAll.trim();
+      if (!(THANKS.test(textAll) && !QUESTION.test(textAll)) && first.length >= 2) {
+        const mdue = parseDue(textAll, m.ts);
+        let conf = 0.45 + (boss ? 0.1 : 0) + (mdue ? 0.05 : 0);
+        addTask(m, 90, 'reply', 'メンション: ' + first, { conf, reasons: ['あなたの名前でメンションされています(依頼の語はなし)', '12時間以内にあなたの返信が見つかりません'], due: mdue, urgent: URGENT.test(textAll) || undefined, owner: meLabel, requester: m.sender, ev: [m.id] });
+      }
+    }
   }
   return { tasks: [...tasks.values()], events: [...events.values()] };
 }

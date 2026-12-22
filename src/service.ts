@@ -88,6 +88,7 @@ async function reextractCore(groups?: string[]): Promise<ExResult> {
       const o = oldT.get(t.id);
       if (!o) { putT.push(t); newTasks++; }
       else if (o.source === 'rule' && o.state === 'candidate' && !o.edited) putT.push({ ...t, createdAt: o.createdAt });
+      else if (o.state === 'active' && t.toMe && !o.toMe) putT.push({ ...o, toMe: true });
       else if (o.state === 'active' && !o.edited && o.status !== 'done' && (t.status === 'done' || (t.status === 'waiting_me' && o.status !== 'waiting_me'))) {
         // 承認済みのタスクに、あとから「完了しました」等の連絡が来た → 自動で状態を更新(推測の印つき)
         putT.push({ ...o, status: t.status, inferred: [...new Set([...(o.inferred || []), 'status' as const])], reasons: [...(o.reasons || []), ...t.reasons.filter(x => !(o.reasons || []).includes(x))], evidence: t.evidence.length ? t.evidence : o.evidence }); autoDone++;

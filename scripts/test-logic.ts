@@ -1,5 +1,6 @@
 import { parseLine, buildMessages } from '../src/parser';
 import { extractGroup } from '../src/extract';
+import { sortTasks } from '../src/logic';
 import { demoFiles, DEMO_SETTINGS } from '../src/demo';
 import { parseDue } from '../src/dates';
 import { ymd, sod, DAY } from '../src/util';
@@ -81,6 +82,8 @@ console.log('# メンション');
   // 佐藤の発言だけ、直後に本人が返信している(田中・鈴木の発言から見ると返信は20時間後で、12時間を超える)
   const R = extractGroup(ms, DEMO_SETTINGS, now, 'G').tasks;
   ok(R.some(t => t.kind === 'reply' && t.title.startsWith('メンション:') && t.requester === '田中'), '依頼の語がなくてもメンションされた発言が上がる');
+  ok(R.filter(t => t.requester === '田中').some(t => t.toMe), 'メンションされた発言のタスクには「自分宛」の印がつく');
+  ok(sortTasks([{ ...R[0], toMe: undefined, due: now + 1000, id: 'zz1' }, ...R.filter(t => t.toMe)], now)[0].toMe === true, '自分宛は並びの一番上に来る');
   ok(!R.some(t => t.requester === '鈴木'), 'お礼だけのメンション・メンションなしの雑談は上げない');
   ok(!R.some(t => t.requester === '佐藤'), 'すでに自分が返信したメンションは上げない');
   ok(R.filter(t => t.requester === '田中').length >= 1, '依頼語つきの発言は従来どおり(重複して2件にならない) → ' + R.filter(t => t.requester === '田中').map(t => t.title).join(' / '));

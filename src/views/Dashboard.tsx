@@ -1,5 +1,5 @@
 import { useStore } from '../store';
-import { effectivePri, isLongOverdue, isOpen, isOverdue, sortNearest, sortTasks } from '../logic';
+import { effectivePri, isLongOverdue, isMeeting, isOpen, isOverdue, sortNearest, sortTasks } from '../logic';
 import { Section, Empty, TaskRow, Evidence } from '../ui';
 import { weekStart, DAY, sod, fmtD, fmtDT } from '../util';
 import { sameName } from '../extract';
@@ -19,7 +19,10 @@ export default function Dashboard() {
     ...open.filter(t => t.due && t.due >= sod(now) && t.due <= we).map(t => ({ ts: t.due!, id: t.id, type: 'task' as const, title: t.title, time: (t.dueHasTime ? fmtDT(t.due!) : fmtD(t.due!)) + ' 期限', evi: t.evidence }))
   ];
   const weekSorted = sortNearest(week, now, r => r.ts);
-  const near = sortNearest(events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= sod(now) + 2 * DAY - 1), now, e => e.start, e => e.allDay);
+  // 会議・予定: 今日から2週間先まで(承認前の候補も出す)。近い順
+  const near = sortNearest(events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= sod(now) + 14 * DAY - 1), now, e => e.start, e => e.allDay);
+  // あなた宛(メンション・名前を呼ばれた発言): 直近2週間、承認前の候補も含めて新しい順
+  const tome = tasks.filter(t => t.toMe && t.state !== 'rejected' && t.status !== 'done' && t.kind !== 'decision' && (t.state === 'candidate' || isOpen(t)) && now - (t.srcTs || t.createdAt) <= 14 * DAY).sort((a, b) => (b.srcTs || 0) - (a.srcTs || 0));
   const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now).slice(0, 6);
   const hasReal = groups.some(g => !g.demo);
   const tile = (label: string, n: number, f: string, cls = '') => (
@@ -43,12 +46,21 @@ export default function Dashboard() {
         <div className="btns"><button className="btn gold" onClick={() => go('import')}>LINEを読み込む</button></div>
       </Section>
     )}
+    {tome.length > 0 && (
+      <Section title={`あなた宛(メンション・コメント)(${tome.length})`} right={<button className="link" onClick={() => go('tasks', { filter: 'tome' })}>すべて見る</button>}>
+        {tome.slice(0, 6).map(t => (
+          <div className="line" key={t.id} onClick={() => openTask(t.id)} role="button" tabIndex={0} data-testid="tome-row">
+            <span className="dot red" /> <span className="grow"><b>{t.requester || '—'}</b>　{t.title.replace(/^(メンション|返信): /, '')}<span className="dim small">　{fmtD(t.srcTs || t.createdAt)}・{t.group}{t.state === 'candidate' ? '・未承認' : ''}</span></span>
+          </div>
+        ))}
+      </Section>
+    )}
     {near.length > 0 && (
-      <Section title={`今日・明日の予定・会議(${near.length})`} right={<button className="link" onClick={() => go('calendar')}>カレンダー</button>}>
-        {near.map(e => (
+      <Section title={`会議・予定(今後2週間)(${near.length})`} right={<button className="link" onClick={() => go('calendar')}>カレンダー</button>}>
+        {near.slice(0, 8).map(e => (
           <div key={e.id}>
             <div className="line" onClick={() => openEvent(e.id)} role="button" tabIndex={0}>
-              <span className="dot ev" /> <span className="grow"><b>{fmtD(e.start)} {e.allDay ? '終日' : fmtDT(e.start).replace(/^[^ ]* /, '')}</b>　{e.state === 'candidate' ? '【候補】' : ''}{e.title}</span>
+              <span className="dot ev" /> <span className="grow"><b>{fmtD(e.start)} {e.allDay ? '終日' : fmtDT(e.start).replace(/^[^ ]* /, '')}</b>　{isMeeting(e.title) ? '【会議】' : ''}{e.state === 'candidate' ? '【候補】' : ''}{e.title}</span>
             </div>
             {e.evidence.length > 0 && <Evidence ids={e.evidence} context={false} />}
           </div>

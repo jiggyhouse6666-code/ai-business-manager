@@ -110,6 +110,7 @@ export function extractGroup(msgs0: Msg[], S: ExSettings, now: number, group: st
     return null;
   };
   const repliedByMe = (i: number) => { const j = nextMe[i]; return j >= 0 && msgs[j].ts - msgs[i].ts <= 12 * 3600e3; };
+  let curToMe = false;   // いま見ている発言が、あなた宛(メンション)かどうか
   const addTask = (m: Msg, idx: number, kind: Kind, title: string, o: { conf: number; reasons: string[]; due?: DueHit | null; urgent?: boolean; owner?: string; requester?: string; status?: Status; infer?: InferKey[]; ev?: string[] }) => {
     const id = 't_' + fnv(`${group}|${m.id}|${kind}|${idx}`);
     if (tasks.has(id)) return;
@@ -117,7 +118,7 @@ export function extractGroup(msgs0: Msg[], S: ExSettings, now: number, group: st
     tasks.set(id, {
       id, title: clip(title, 90), kind, status: o.status || 'todo', urgent: o.urgent || undefined,
       due: o.due ? o.due.ts : null, dueHasTime: o.due?.hasTime || undefined, owner: o.owner, requester: o.requester, group,
-      evidence: o.ev || [m.id], state: 'candidate', source: 'rule', inferred: [...new Set(inferred)],
+      toMe: curToMe || undefined, evidence: o.ev || [m.id], state: 'candidate', source: 'rule', inferred: [...new Set(inferred)],
       confidence: Math.max(0.05, Math.min(0.95, o.conf)), reasons: o.reasons, srcTs: m.ts, createdAt: now, updatedAt: now, demo
     });
   };
@@ -128,6 +129,7 @@ export function extractGroup(msgs0: Msg[], S: ExSettings, now: number, group: st
     const sents = sentencesOf(m.text);
     const textAll = m.text;
     const mentionsMe = C.meAl.length ? mentioned(textAll, C.meAl) : false;
+    curToMe = mentionsMe && !mine;
     const mentionedOthers = others.filter(o => o !== m.sender && mentioned(textAll, alMap.get(o) || []));
     const all = ALLCALL.test(textAll);
     const header = /(決定事項|議事録|会議メモ|議事メモ)/.test(textAll);

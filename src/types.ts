@@ -14,6 +14,7 @@ export type Task = {
   id: string; title: string; kind: Kind; status: Status;
   pri?: Pri;               // 手動で決めた優先度(なければ自動)
   urgent?: boolean;        // 「至急」などの語があった
+  toMe?: boolean;          // あなた宛(メンション・名前を呼ばれた発言)
   due?: number | null;     // 期限(ms)
   dueHasTime?: boolean;
   owner?: string; requester?: string; group: string;

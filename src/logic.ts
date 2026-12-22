@@ -9,6 +9,8 @@ export function sortNearest<T>(arr: T[], now: number, ts: (x: T) => number, allD
   return [...up, ...past];
 }
 
+/** 会議・打ち合わせの予定か */
+export const isMeeting = (title: string) => /会議|ミーティング|MTG|mtg|打ち合わせ|打合せ|定例|面談|商談|面接/.test(title);
 export const isOpen = (t: Task) => t.state === 'active' && t.kind !== 'decision' && t.status !== 'done' && t.status !== 'hold';
 /** 期限を3週間以上過ぎたものは、秘書・ホームの「今やること」には出さない(タスク一覧には残る) */
 export const isLongOverdue = (t: Task, now: number) => !!t.due && now - t.due > 21 * 86400000;
@@ -16,6 +18,7 @@ export const isOverdue = (t: Task, now: number) => isOpen(t) && !!t.due && t.due
 
 export function effectivePri(t: Task, now: number): Pri {
   if (t.pri) return t.pri;
+  if (t.toMe && t.status !== 'done' && !t.urgent && !isOverdue(t, now) && t.state !== 'rejected') { if (t.due && t.due <= eod(now) + DAY) return 'S'; return 'A'; }   // あなた宛は、少なくとも重要度A
   if (t.urgent || isOverdue(t, now)) return 'S';
   if (t.due) {
     if (t.due <= eod(now) + DAY) return 'A'; // 今日と明日は重要度A
@@ -35,5 +38,6 @@ export const PRI_ORDER: Record<Pri, number> = { S: 0, A: 1, B: 2, C: 3 };
 export function sortTasks(ts: Task[], now: number) {
   const dist = (t: Task) => (t.due ? Math.abs(t.due - now) : 9e15);
   const day = (t: Task) => (t.due ? Math.floor(dist(t) / DAY) : 9e9);
-  return [...ts].sort((a, b) => day(a) - day(b) || PRI_ORDER[effectivePri(a, now)] - PRI_ORDER[effectivePri(b, now)] || dist(a) - dist(b) || (b.srcTs || 0) - (a.srcTs || 0));
+  const me = (t: Task) => (t.toMe && t.status !== 'done' && t.state !== 'rejected' ? 0 : 1);
+  return [...ts].sort((a, b) => me(a) - me(b) || day(a) - day(b) || PRI_ORDER[effectivePri(a, now)] - PRI_ORDER[effectivePri(b, now)] || dist(a) - dist(b) || (b.srcTs || 0) - (a.srcTs || 0));
 }

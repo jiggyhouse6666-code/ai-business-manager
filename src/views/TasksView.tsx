@@ -6,7 +6,7 @@ import { Chip, TaskRow, Empty } from '../ui';
 import * as db from '../db';
 import { fmtFull, clip } from '../util';
 
-const FILTERS: [string, string][] = [['cand', '候補'], ['open', '未完了'], ['today', '今日'], ['overdue', '期限超過'], ['waiting_other', '相手待ち'], ['waiting_me', '確認待ち'], ['reply', '要返信'], ['mine', '自分'], ['delegated', '依頼'], ['decision', '決定事項'], ['done', '完了'], ['hold', '保留'], ['rejected', '却下'], ['all', 'すべて']];
+const FILTERS: [string, string][] = [['tome', '自分宛'], ['cand', '候補'], ['open', '未完了'], ['today', '今日'], ['overdue', '期限超過'], ['waiting_other', '相手待ち'], ['waiting_me', '確認待ち'], ['reply', '要返信'], ['mine', '自分'], ['delegated', '依頼'], ['decision', '決定事項'], ['done', '完了'], ['hold', '保留'], ['rejected', '却下'], ['all', 'すべて']];
 
 export default function TasksView() {
   const { tasks, events, now, nav, refresh, toast, openTask, groups } = useStore();
@@ -28,6 +28,7 @@ export default function TasksView() {
   const count = (f: string) => tasks.filter(t => countMatch(t, f)).length;
   function countMatch(t: Task, f: string) {
     const act = t.state === 'active';
+    if (f === 'tome') return !!t.toMe && t.state !== 'rejected' && t.status !== 'done' && (t.state === 'candidate' || isOpen(t));
     if (f === 'cand') return t.state === 'candidate';
     if (f === 'open') return act && isOpen(t);
     if (f === 'overdue') return act && isOverdue(t, now);

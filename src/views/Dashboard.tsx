@@ -8,7 +8,7 @@ import * as db from '../db';
 export default function Dashboard() {
   const { tasks, events, settings, now, hasDemo, groups, go, openTask, openEvent, refresh, toast } = useStore();
   const open = tasks.filter(t => t.state === 'active' && isOpen(t) && !isLongOverdue(t, now));
-  const today = sortTasks(open.filter(t => { const p = effectivePri(t, now); return p === 'S' || p === 'A'; }), now);
+  const today = sortTasks(open.filter(t => { const p = effectivePri(t, now); return p === 'S' || p === 'A'; }), now, true);
   const overdue = open.filter(t => isOverdue(t, now));
   const waitOther = open.filter(t => t.status === 'waiting_other'), waitMe = open.filter(t => t.status === 'waiting_me'), reply = open.filter(t => t.kind === 'reply');
   const cands = tasks.filter(t => t.state === 'candidate').length + events.filter(e => e.state === 'candidate').length;
@@ -23,7 +23,7 @@ export default function Dashboard() {
   const near = sortNearest(events.filter(e => (e.state === 'active' || e.state === 'candidate') && e.start >= sod(now) && e.start <= sod(now) + 14 * DAY - 1), now, e => e.start, e => e.allDay);
   // あなた宛(メンション・名前を呼ばれた発言): 直近2週間、承認前の候補も含めて新しい順
   const tome = tasks.filter(t => t.toMe && t.state !== 'rejected' && t.status !== 'done' && t.kind !== 'decision' && (t.state === 'candidate' || isOpen(t)) && now - (t.srcTs || t.createdAt) <= 14 * DAY).sort((a, b) => (b.srcTs || 0) - (a.srcTs || 0));
-  const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now).slice(0, 6);
+  const important = sortTasks(open.filter(t => effectivePri(t, now) === 'S' || (t.kind === 'mine' && t.requester && sameName(t.requester, settings.bossNames))), now, true).slice(0, 6);
   const hasReal = groups.some(g => !g.demo);
   const tile = (label: string, n: number, f: string, cls = '') => (
     <button className={`tile ${cls}`} onClick={() => go('tasks', { filter: f })} data-testid={`tile-${f}`}><b>{n}</b><span>{label}</span></button>
@@ -71,7 +71,7 @@ export default function Dashboard() {
       <div className="brief" data-testid="brief">
         <div className="brief-h"><b>今日のブリーフィング</b><span className="dim small">{new Date(now).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })}</span></div>
         <div className="brief-s">{overdue.length > 0 && <span className="red-t">期限切れ {overdue.length}件</span>}<span>今日 {today.length}件</span><span>要返信 {reply.length}件</span><span>確認待ち(自分) {waitMe.length}件</span>{cands > 0 && <span className="goldt">未確認の候補 {cands}件</span>}</div>
-        {sortTasks([...overdue, ...today.filter(t => !isOverdue(t, now))], now).slice(0, 3).map((t, i) => <div key={t.id}><div className="brief-i" onClick={() => openTask(t.id)} role="button" tabIndex={0}><b>{i + 1}</b><span className="grow">{t.title}</span></div><Evidence ids={t.evidence} context={false} /></div>)}
+        {sortTasks([...overdue, ...today.filter(t => !isOverdue(t, now))], now, true).slice(0, 3).map((t, i) => <div key={t.id}><div className="brief-i" onClick={() => openTask(t.id)} role="button" tabIndex={0}><b>{i + 1}</b><span className="grow">{t.title}</span></div><Evidence ids={t.evidence} context={false} /></div>)}
         {!overdue.length && !today.length && <div className="dim small">今日やるべき仕事はありません</div>}
       </div>
     )}

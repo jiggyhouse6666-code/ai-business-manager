@@ -35,9 +35,11 @@ export function maybeIncomplete(t: Task, now: number) {
 }
 export const PRI_ORDER: Record<Pri, number> = { S: 0, A: 1, B: 2, C: 3 };
 // 並び順: 期限が「今」に近いものから(過ぎたものも近ければ上)。期限なしは最後(新しい順)。同じ日は優先度順。
-export function sortTasks(ts: Task[], now: number) {
+// byNew=true: 元のLINEが新しいものから順(自分宛だけは先頭に固定)
+export function sortTasks(ts: Task[], now: number, byNew = false) {
   const dist = (t: Task) => (t.due ? Math.abs(t.due - now) : 9e15);
   const day = (t: Task) => (t.due ? Math.floor(dist(t) / DAY) : 9e9);
   const me = (t: Task) => (t.toMe && t.status !== 'done' && t.state !== 'rejected' ? 0 : 1);
+  if (byNew) return [...ts].sort((a, b) => me(a) - me(b) || (b.srcTs || b.createdAt) - (a.srcTs || a.createdAt));
   return [...ts].sort((a, b) => me(a) - me(b) || day(a) - day(b) || PRI_ORDER[effectivePri(a, now)] - PRI_ORDER[effectivePri(b, now)] || dist(a) - dist(b) || (b.srcTs || 0) - (a.srcTs || 0));
 }

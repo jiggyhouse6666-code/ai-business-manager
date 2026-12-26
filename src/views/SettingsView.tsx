@@ -153,6 +153,6 @@ export default function SettingsView() {
             <button className="btn ghost sm" onClick={() => { setWipe(false); setWtxt(''); }}>やめる</button></div>)}
       </div>
     </Section>
-    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/23 03:10(新しいLINEから順に並べる)</div>
+    <div className="dim small" style={{ textAlign: 'center', padding: '8px 0 20px' }}>アプリの版: 12/27 00:10(LINE本文を開いた時の表示くずれを修正)</div>
   </>);
 }
